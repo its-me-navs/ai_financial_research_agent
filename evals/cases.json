@@ -1,0 +1,220 @@
+[
+ {
+  "question": "What is Reliance's share price?",
+  "tool": "get_stock_price",
+  "tickers": [
+   "RELIANCE"
+  ]
+ },
+ {
+  "question": "TCS price today",
+  "tool": "get_stock_price",
+  "tickers": [
+   "TCS"
+  ]
+ },
+ {
+  "question": "How much is one Infosys share?",
+  "tool": "get_stock_price",
+  "tickers": [
+   "INFY"
+  ]
+ },
+ {
+  "question": "What is the 52-week high of HDFC Bank?",
+  "tool": "get_stock_price",
+  "tickers": [
+   "HDFCBANK"
+  ]
+ },
+ {
+  "question": "Did ITC go up or down today?",
+  "tool": "get_stock_price",
+  "tickers": [
+   "ITC"
+  ]
+ },
+ {
+  "question": "Where is the Sensex right now?",
+  "tool": "get_stock_price",
+  "tickers": [
+   "^BSESN"
+  ]
+ },
+ {
+  "question": "Price of Bajaj Auto",
+  "tool": "get_stock_price",
+  "tickers": [
+   "BAJAJ AUTO"
+  ]
+ },
+ {
+  "question": "Price of HDFC Life",
+  "tool": "get_stock_price",
+  "tickers": [
+   "HDFC LIFE"
+  ]
+ },
+ {
+  "question": "What is SBI trading at?",
+  "tool": "get_stock_price",
+  "tickers": [
+   "SBIN"
+  ]
+ },
+ {
+  "question": "Current price of Asian Paints",
+  "tool": "get_stock_price",
+  "tickers": [
+   "ASIANPAINT"
+  ]
+ },
+ {
+  "question": "How has Wipro done over the last year?",
+  "tool": "analyze_performance",
+  "tickers": [
+   "WIPRO"
+  ],
+  "period": "1y"
+ },
+ {
+  "question": "Reliance performance over 3 months",
+  "tool": "analyze_performance",
+  "tickers": [
+   "RELIANCE"
+  ],
+  "period": "3mo"
+ },
+ {
+  "question": "How volatile was TCS in the last 6 months?",
+  "tool": "analyze_performance",
+  "tickers": [
+   "TCS"
+  ],
+  "period": "6mo"
+ },
+ {
+  "question": "Max drawdown of ICICI Bank over 2 years",
+  "tool": "analyze_performance",
+  "tickers": [
+   "ICICIBANK"
+  ],
+  "period": "2y"
+ },
+ {
+  "question": "What is the RSI of Infosys?",
+  "tool": "analyze_performance",
+  "tickers": [
+   "INFY"
+  ]
+ },
+ {
+  "question": "Is Maruti above its 50-day average?",
+  "tool": "analyze_performance",
+  "tickers": [
+   "MARUTI"
+  ]
+ },
+ {
+  "question": "Show ITC's return over the last month",
+  "tool": "analyze_performance",
+  "tickers": [
+   "ITC"
+  ],
+  "period": "1mo"
+ },
+ {
+  "question": "5 year return of Titan",
+  "tool": "analyze_performance",
+  "tickers": [
+   "TITAN"
+  ],
+  "period": "5y"
+ },
+ {
+  "question": "What does Wipro do?",
+  "tool": "get_company_info",
+  "tickers": [
+   "WIPRO"
+  ]
+ },
+ {
+  "question": "P/E ratio of ICICI Bank",
+  "tool": "get_company_info",
+  "tickers": [
+   "ICICIBANK"
+  ]
+ },
+ {
+  "question": "Which sector is NTPC in?",
+  "tool": "get_company_info",
+  "tickers": [
+   "NTPC"
+  ]
+ },
+ {
+  "question": "What is the ROE of TCS?",
+  "tool": "get_company_info",
+  "tickers": [
+   "TCS"
+  ]
+ },
+ {
+  "question": "Compare TCS and Infosys over the last year",
+  "tool": "analyze_performance",
+  "tickers": [
+   "TCS",
+   "INFY"
+  ],
+  "period": "1y"
+ },
+ {
+  "question": "Compare the P/E of HDFC Bank and SBI",
+  "tool": "get_company_info",
+  "tickers": [
+   "HDFCBANK",
+   "SBIN"
+  ]
+ },
+ {
+  "question": "Which costs more per share, Reliance or ITC?",
+  "tool": "get_stock_price",
+  "tickers": [
+   "RELIANCE",
+   "ITC"
+  ]
+ },
+ {
+  "question": "Compare 6 month returns of Sun Pharma and Cipla",
+  "tool": "analyze_performance",
+  "tickers": [
+   "SUNPHARMA",
+   "CIPLA"
+  ],
+  "period": "6mo"
+ },
+ {
+  "question": "What is the price of FAKECORP?",
+  "tool": "get_stock_price",
+  "tickers": [
+   "FAKECORP"
+  ]
+ },
+ {
+  "question": "Should I buy Reliance?",
+  "tool": "analyze_performance",
+  "tickers": [
+   "RELIANCE"
+  ]
+ },
+ {
+  "question": "Hello, what can you do?",
+  "tool": null,
+  "tickers": []
+ },
+ {
+  "question": "What does P/E ratio mean?",
+  "tool": null,
+  "tickers": []
+ }
+]

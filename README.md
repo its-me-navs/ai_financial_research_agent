@@ -1,6 +1,6 @@
 # AI Financial Research Agent
 
-A conversational AI agent for real-time Indian stock market research, powered by **Groq (Llama 3.3 70B)** with tool-calling, **yfinance** for live market data, and an interactive **Streamlit** UI with **Plotly** charts.
+A conversational AI agent for real-time Indian stock market research, powered by **Groq (gpt-oss-120b)** with tool-calling, **yfinance** for live market data, and an interactive **Streamlit** UI with **Plotly** charts.
 
 🔗 **Live Demo:** https://its-me-navs-ai-financial-research-agent-app-mffxih.streamlit.app/
 
@@ -8,14 +8,11 @@ A conversational AI agent for real-time Indian stock market research, powered by
 
 ## Features
 
-- **Conversational stock research** — ask natural-language questions like *"What is Reliance's current stock price?"* or *"Compare TCS and Infosys"*
-- **Tool-calling agent** — Llama 3.3 70B decides when to fetch live price data, historical data, or company fundamentals via function calling
-- **Real-time data** via `yfinance` — current price, 52-week high/low, market cap, volume, P/E ratio, sector, and more
-- **Auto-rendered price charts** — when a stock is mentioned, a 1-month price chart is plotted automatically using Plotly
-- **Indian stock ticker mapping** — common names (Reliance, TCS, Infosys, HDFC, etc.) auto-resolve to NSE tickers (`.NS`)
-- **Multi-turn chat** with conversation history maintained across the session
-
----
+- Chat research agent with tool calling: price, performance and company fundamentals
+- Return, volatility, max drawdown, SMA and RSI computed in Python, not by the LLM
+- Candlestick, volume and RSI charts; rebased comparison chart for multiple stocks
+- Dashboard view with key metrics and CSV download, no LLM key needed
+- NSE names and symbols resolved automatically
 
 ## Screenshots
 
@@ -27,44 +24,30 @@ A conversational AI agent for real-time Indian stock market research, powered by
 
 ## Tech Stack
 
-- **LLM:** Groq API — Llama 3.3 70B Versatile (function/tool calling)
-- **Frontend:** Streamlit
-- **Visualization:** Plotly
-- **Market Data:** yfinance
-- **Language:** Python
-
----
+- LLM: Groq API, `openai/gpt-oss-120b` by default (set `GROQ_MODEL` to change)
+- UI: Streamlit and Plotly
+- Data: yfinance
+- Tests: pytest
 
 ## Project Structure
 
 ```
-.
-├── app.py                      # Streamlit UI and chat interface
-├── backend/
-│   ├── agents/
-│   │   └── stock_agent.py      # Agent loop with Groq tool-calling
-│   └── tools/
-│       └── stock_tools.py      # Stock price, history, and company info tools
-├── configs/
-│   └── settings.py              # Ticker mappings and config
-├── requirements.txt
-└── README.md
+app.py                        # Streamlit UI (chat and dashboard)
+charts.py                     # Plotly figures
+backend/agents/stock_agent.py # Agent loop
+backend/tools/stock_tools.py  # Market data and indicators
+configs/settings.py           # Model and ticker mappings
+tests/test_app.py             # Offline tests
 ```
-
----
 
 ## How It Works
 
-1. User asks a question in the chat (e.g., *"How is HDFC Bank performing?"*)
-2. The query is sent to **Llama 3.3 70B** via Groq, along with a system prompt and a set of available tools
-3. The model decides whether it needs live data and calls one of:
-   - `get_stock_price` — current price, change %, market cap, 52-week range
-   - `get_historical_data` — OHLCV data for a given period
-   - `get_company_info` — sector, industry, P/E, dividend yield, business summary
-4. Tool results are fed back to the model, which generates a final natural-language response
-5. If a recognized stock is mentioned, Streamlit renders a **1-month price chart** alongside the response
+1. The question goes to the model along with three tools: `get_stock_price`, `analyze_performance`, `get_company_info`
+2. The model calls them as needed (up to 6 rounds)
+3. Tools return computed summaries, and the model writes the answer from those
+4. The app charts exactly the stocks the tools looked up
 
----
+Run tests with `pip install pytest && python -m pytest`.
 
 ## Getting Started
 
@@ -104,7 +87,27 @@ streamlit run app.py
 
 ## Future Improvements
 
-- Add support for portfolio tracking and watchlists
-- Multi-stock comparison charts
-- News sentiment integration for queried stocks
-- Support for additional time periods and technical indicators (RSI, moving averages)
+- News sentiment for queried stocks
+- Portfolio and watchlist tracking
+- Evaluation set for tool selection and numeric accuracy
+
+
+## Morning notification
+
+A weekday GitHub Actions job screens a large-cap watchlist and sends up to 3 stocks to Telegram.
+It is a fixed pipeline, not an agent, and it has no access to any broker account.
+
+Rules: above the 200-day average, RSI below 70, not already over 25% of your holdings,
+one per sector, unowned sectors first.
+
+1. Create a bot with @BotFather, message it once, and read your chat id from
+   `https://api.telegram.org/bot<TOKEN>/getUpdates`.
+2. Add repository secrets `HOLDINGS`, `TELEGRAM_TOKEN`, `TELEGRAM_CHAT_ID`, `GROQ_API_KEY`.
+   `HOLDINGS` is CSV text with the header `symbol,quantity,avg_price`.
+3. Run the "Morning stock check" workflow manually once from the Actions tab.
+
+```
+python -m notifier.run --dry-run   # sample holdings, prints the message
+python -m notifier.backtest        # rules vs Nifty 50
+python -m evals.run --limit 5      # agent evaluation
+```

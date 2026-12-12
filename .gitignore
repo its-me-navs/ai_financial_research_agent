@@ -17,3 +17,6 @@ Thumbs.db
 
 # Node (frontend later)
 node_modules/
+# Private or generated
+holdings.csv
+evals/results.json
