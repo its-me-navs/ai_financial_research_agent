@@ -10,13 +10,12 @@ import urllib.request
 import yfinance as yf
 from dotenv import load_dotenv
 
-from configs.settings import GROQ_MODEL
+from configs.settings import GEMINI_API_KEY
 from evals.grounding import unsupported_numbers
 from notifier.screen import parse_holdings, screen
 from notifier.universe import SECTOR_OF
 
 SAMPLE = "symbol,quantity,avg_price\nTCS,2,3500\nITC,10,420\n"
-
 
 def fetch_closes(symbols, batch: int = 100) -> dict:
     """Download in batches. Stale, delisted or failed symbols are left out."""
