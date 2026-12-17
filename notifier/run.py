@@ -18,25 +18,28 @@ from notifier.universe import SECTOR_OF
 SAMPLE = "symbol,quantity,avg_price\nTCS,2,3500\nITC,10,420\n"
 
 
-def fetch_closes(symbols) -> dict:
-    closes = {}
-    for symbol in symbols:
+def fetch_closes(symbols, batch: int = 100) -> dict:
+    """Download in batches. Stale, delisted or failed symbols are left out."""
+    symbols, closes = sorted(symbols), {}
+    for i in range(0, len(symbols), batch):
         try:
-            frame = yf.Ticker(symbol).history(period="2y")
-            series = frame["Close"].dropna()
-        except Exception:
+            table = yf.download(symbols[i:i + batch], period="2y", auto_adjust=True,
+                                progress=False, multi_level_index=True)["Close"]
+        except Exception as exc:
+            print(f"A price batch failed: {type(exc).__name__}")
             continue
-        # Ignore stale or delisted symbols.
-        if len(series) and (dt.date.today() - series.index[-1].date()).days <= 7:
-            closes[symbol] = series
+        for symbol in table.columns:
+            series = table[symbol].dropna()
+            if len(series) and (dt.date.today() - series.index[-1].date()).days <= 7:
+                closes[symbol] = series
     return closes
 
 
 def describe(pick: dict) -> str:
     held = "you own it" if pick["owned"] else "new to you"
-    new = ", a sector you don't hold" if pick["new_sector"] else ""
+    
     return (f"{pick['symbol']} (₹{pick['price']:,.2f}, {held})\n"
-            f"{pick['sector']}{new}. {pick['above_200dma_pct']}% above its 200-day average, "
+            f"{pick['sector']}. {pick['above_200dma_pct']}% above its 200-day average, "
             f"RSI {pick['rsi']}.")
 
 
@@ -49,8 +52,10 @@ def explain(picks: list) -> str | None:
         reply = Groq().chat.completions.create(
             model=GROQ_MODEL,
             messages=[
-                {"role": "system", "content": "Explain to a beginner, in at most 60 words, what these "
-                 "screening results mean. Use only the data given. No advice, no predictions."},
+                {"role": "system", "content": "In at most 50 words, tell a beginner what these two lists mean: 'Similar' stocks are in "
+                                                "industries they already own, 'To diversify' stocks are in industries they don't. Say each "
+                                                "stock trades just above its 200-day average, a common trend filter. There is no table. "
+                                                "No advice, no predictions, no numbers."},
                 {"role": "user", "content": json.dumps(picks)},
             ],
         ).choices[0].message.content
@@ -65,8 +70,12 @@ def explain(picks: list) -> str | None:
 def build_message(picks: list, note: str | None = None) -> str:
     if not picks:
         return "Morning check: nothing passes your rules today."
-    parts = ["Stocks that pass your rules today:"]
-    parts += [f"{i}. {describe(p)}" for i, p in enumerate(picks, 1)]
+    parts = []
+    for title, new in (("Similar to what you own:", False), ("To diversify:", True)):
+        group = [p for p in picks if p["new_sector"] is new]
+        if group:
+            parts.append(title)
+            parts += [f"{i}. {describe(p)}" for i, p in enumerate(group, 1)]
     if note:
         parts.append(note)
     parts.append("Based on past prices. A shortlist to research, not advice. No orders are placed.")

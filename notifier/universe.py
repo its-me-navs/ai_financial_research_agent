@@ -1,4 +1,11 @@
-"""Large-cap watchlist with sectors. Edit freely."""
+"""Stocks to screen, with sectors.
+
+Uses data/nifty500.csv (the official constituent list) when present, else a small built-in list.
+"""
+import csv
+from pathlib import Path
+
+CSV_PATH = Path(__file__).resolve().parent.parent / "data" / "nifty500.csv"
 SECTORS = {
     "Banking": ["HDFCBANK", "ICICIBANK", "SBIN", "KOTAKBANK", "AXISBANK"],
     "Finance": ["BAJFINANCE", "BAJAJFINSV"],
@@ -12,4 +19,15 @@ SECTORS = {
     "Telecom": ["BHARTIARTL"],
     "Infrastructure": ["LT", "ULTRACEMCO", "GRASIM", "ADANIPORTS"],
 }
-SECTOR_OF = {f"{s}.NS": sector for sector, symbols in SECTORS.items() for s in symbols}
+BUILT_IN = {f"{s}.NS": sector for sector, symbols in SECTORS.items() for s in symbols}
+
+
+def load_universe(path: Path = CSV_PATH) -> dict:
+    """Return {SYMBOL.NS: industry}."""
+    if not path.exists():
+        return BUILT_IN
+    with path.open(encoding="utf-8-sig", newline="") as handle:
+        return {f"{row['Symbol'].strip()}.NS": row["Industry"].strip() for row in csv.DictReader(handle)}
+
+
+SECTOR_OF = load_universe()

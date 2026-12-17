@@ -3,22 +3,22 @@ import pandas as pd
 import yfinance as yf
 
 from backend.tools.stock_tools import rsi
-from notifier.screen import MAX_PICKS, MAX_RSI
+from notifier.screen import MAX_PICKS, MAX_RSI, MAX_VOLATILITY
 from notifier.universe import SECTOR_OF
 
 COST = 0.002  # assumed cost per unit of turnover
-
 
 def backtest(prices: pd.DataFrame, benchmark: pd.Series) -> dict:
     """Each month-end, hold the picks equally for the next month. No look-ahead."""
     average = prices.rolling(200).mean()
     strength = prices.apply(rsi)
     distance = prices / average - 1
+    swing = prices.pct_change(fill_method=None).rolling(252, min_periods=100).std() * 252 ** 0.5
     month_ends = prices.groupby(prices.index.to_period("M")).tail(1).index
     month_ends = [d for d in month_ends if average.loc[d].notna().any()]
     strategy, index, held = 1.0, 1.0, {}
     for start, end in zip(month_ends, month_ends[1:]):
-        eligible = distance.loc[start][(distance.loc[start] > 0) & (strength.loc[start] < MAX_RSI)]
+        eligible = distance.loc[start][(distance.loc[start] > 0) & (strength.loc[start] < MAX_RSI) & (swing.loc[start] <= MAX_VOLATILITY)]
         picks, used = [], set()
         for symbol in eligible.sort_values().index:
             if SECTOR_OF.get(symbol, symbol) not in used and len(picks) < MAX_PICKS:
@@ -36,13 +36,9 @@ def backtest(prices: pd.DataFrame, benchmark: pd.Series) -> dict:
 
 
 def main():
-    def close(symbol):
-        series = yf.Ticker(symbol).history(period="5y")["Close"].dropna()
-        series.index = series.index.tz_localize(None).normalize()
-        return series
-
-    prices = pd.DataFrame({s: close(s) for s in SECTOR_OF}).sort_index().ffill()
-    print(backtest(prices, close("^NSEI")))
+    table = yf.download(list(SECTOR_OF) + ["^NSEI"], period="5y", auto_adjust=True, progress=False)["Close"]
+    benchmark = table.pop("^NSEI").dropna()
+    print(backtest(table.dropna(axis=1, how="all").sort_index().ffill(), benchmark))
     print("Caveats: today's watchlist applied to the past flatters results (survivorship bias); "
           "it ignores your holdings, taxes and dividend differences with the index.")
 

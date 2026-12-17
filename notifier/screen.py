@@ -7,6 +7,7 @@ from backend.tools.stock_tools import rsi
 MAX_WEIGHT = 0.25
 MAX_RSI = 70
 MAX_PICKS = 3
+MAX_VOLATILITY = 0.45  # annualised; drops the wildest names in a wide universe
 
 
 def parse_holdings(text: str) -> dict:
@@ -19,6 +20,8 @@ def parse_holdings(text: str) -> dict:
         holdings[symbol] = holdings.get(symbol, 0) + float(row["quantity"])
     return holdings
 
+def volatility(close):
+    return float(close.pct_change().tail(252).std() * 252 ** 0.5)
 
 def screen(holdings: dict, closes: dict, sectors: dict) -> list[dict]:
     """Pick up to MAX_PICKS stocks. `closes` maps symbol to a Series of daily closes."""
@@ -38,7 +41,7 @@ def screen(holdings: dict, closes: dict, sectors: dict) -> list[dict]:
         average = float(close.rolling(200).mean().iloc[-1])
         strength = float(rsi(close).iloc[-1])
         weight = values.get(symbol, 0) / total if total else 0
-        if last <= average or strength >= MAX_RSI or weight > MAX_WEIGHT:
+        if (last <= average or strength >= MAX_RSI or weight > MAX_WEIGHT or volatility(close) > MAX_VOLATILITY):
             continue
         passed.append({
             "symbol": symbol.removesuffix(".NS"),
@@ -49,11 +52,12 @@ def screen(holdings: dict, closes: dict, sectors: dict) -> list[dict]:
             "above_200dma_pct": round((last / average - 1) * 100, 1),
             "rsi": round(strength),
         })
-    # New sectors first, then the ones least stretched above their average.
-    passed.sort(key=lambda p: (not p["new_sector"], p["above_200dma_pct"]))
-    picks, used = [], set()
+        
+    passed.sort(key=lambda p: p["above_200dma_pct"])  # least stretched first
+    similar = [p for p in passed if not p["new_sector"]]
+    different, used = [], set()
     for pick in passed:
-        if pick["sector"] not in used:
-            picks.append(pick)
+        if pick["new_sector"] and pick["sector"] not in used:
+            different.append(pick)
             used.add(pick["sector"])
-    return picks[:MAX_PICKS]
+    return similar[:MAX_PICKS] + different[:MAX_PICKS]

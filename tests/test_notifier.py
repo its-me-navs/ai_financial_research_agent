@@ -6,11 +6,12 @@ from evals.run import score
 from notifier.backtest import backtest
 from notifier.run import build_message
 from notifier.screen import parse_holdings, screen
+from notifier.universe import load_universe
 
 
 def trend(start, end, n=260):
     """Rising or falling series with small dips so RSI stays below the cap."""
-    wiggle = np.where(np.arange(n) % 2, 3.0, -3.0)
+    wiggle = np.where(np.arange(n) % 2, 0.5, -0.5)
     return pd.Series(np.linspace(start, end, n) + wiggle, index=pd.bdate_range("2025-01-01", periods=n))
 
 
@@ -47,3 +48,17 @@ def test_backtest_and_empty_message():
     result = backtest(prices, trend(100, 110, 400))
     assert result["months"] > 0 and result["strategy_return_pct"] > 0
     assert "nothing passes" in build_message([])
+
+def test_similar_and_different_groups():
+    sectors = {"A.NS": "IT", "A2.NS": "IT", "B.NS": "Auto"}
+    closes = {s: trend(100, 130) for s in sectors}
+    closes["Z.NS"] = trend(100, 130)  # a large unlisted holding keeps A under the weight cap
+    picks = screen({"A.NS": 1, "Z.NS": 10}, closes, sectors)
+    assert {p["symbol"] for p in picks if not p["new_sector"]} == {"A", "A2"}
+    assert [p["symbol"] for p in picks if p["new_sector"]] == ["B"]
+
+
+def test_universe_csv(tmp_path):
+    path = tmp_path / "list.csv"
+    path.write_text("\ufeffCompany Name,Industry,Symbol\nX Ltd,Chemicals,XCO\n", encoding="utf-8")
+    assert load_universe(path) == {"XCO.NS": "Chemicals"}
