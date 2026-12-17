@@ -62,3 +62,9 @@ def test_universe_csv(tmp_path):
     path = tmp_path / "list.csv"
     path.write_text("\ufeffCompany Name,Industry,Symbol\nX Ltd,Chemicals,XCO\n", encoding="utf-8")
     assert load_universe(path) == {"XCO.NS": "Chemicals"}
+
+def test_any_tool_case():
+    case = {"tool": "any", "tickers": ["RELIANCE"]}
+    log = [("get_company_info", "RELIANCE.NS", None, {"pe_ratio": 27.83})]
+    assert score(case, "P/E is 27.83.", log)["tools"]
+    assert not score(case, "P/E is 27.83.", [])["tools"]

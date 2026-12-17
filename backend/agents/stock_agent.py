@@ -2,7 +2,7 @@
 import json
 import os
 
-from groq import Groq
+from openai import BadRequestError, OpenAI
 
 from backend.tools.stock_tools import (
     PERIODS,
@@ -10,11 +10,15 @@ from backend.tools.stock_tools import (
     get_company_info,
     get_stock_price,
 )
-from configs.settings import GROQ_MODEL
+from configs.settings import GEMINI_MODEL
 
 SYSTEM_PROMPT = """You are a research assistant for Indian (NSE/BSE) and global stocks.
 Fetch data with the tools before quoting any number, and never calculate or recall figures yourself.
 For comparisons, call the tools once for each company.
+Indices such as Sensex and Nifty are available through the tools. Look them up and never say you
+cannot fetch data without calling a tool first. Data can be a few minutes old; say so if asked "right now".
+Quote only values the tools return. Do not compute ratios, percentages or differences, and do not
+compare with averages or benchmarks you were not given.
 Say when a value is missing. Use ₹ for INR and $ for USD.
 Keep answers short; use a table when comparing. Describe what the data shows, and do not
 tell the user to buy, sell or hold."""
@@ -66,26 +70,36 @@ def trim_history(history: list, turns: int = MAX_TURNS) -> list:
     starts = [i for i, m in enumerate(history) if m["role"] == "user"]
     return history[starts[-turns]:] if len(starts) > turns else history
 
+def _complete(client, history: list, attempts: int = 3):
+    """Call the model. Retries when it emits a malformed tool call (400 BadRequestError)."""
+    for attempt in range(attempts):
+        try:
+            return client.chat.completions.create(
+                model=GEMINI_MODEL,
+                messages=[{"role": "system", "content": SYSTEM_PROMPT}] + history,
+                tools=TOOLS,
+                tool_choice="auto",
+            ).choices[0].message
+        except BadRequestError:
+            if attempt == attempts - 1:
+                raise
 
 def run_agent(user_message: str, history: list | None = None, client=None) -> dict:
     """Return {answer, history, tickers, steps}. The caller's history is not mutated."""
-    client = client or Groq(api_key=os.getenv("GROQ_API_KEY"))
+    client = client or OpenAI(
+        api_key=os.getenv("GEMINI_API_KEY"),
+        base_url="https://googleapis.com",
+    )
     history = trim_history((history or []) + [{"role": "user", "content": user_message}])
     tickers, steps = [], []
 
     for _ in range(MAX_STEPS):
-        message = client.chat.completions.create(
-            model=GROQ_MODEL,
-            messages=[{"role": "system", "content": SYSTEM_PROMPT}] + history,
-            tools=TOOLS,
-            tool_choice="auto",
-        ).choices[0].message
+        message = _complete(client, history)  # <-- Uses _complete() now!
 
         if not message.tool_calls:
             answer = message.content or "I could not produce an answer. Please rephrase."
             history.append({"role": "assistant", "content": answer})
             return {"answer": answer, "history": history, "tickers": tickers, "steps": steps}
-
         history.append({
             "role": "assistant",
             "content": message.content or "",

@@ -5,7 +5,8 @@ from dotenv import load_dotenv
 load_dotenv()
 
 # Overridable, so the next model retirement needs a config change, not a code change.
-GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
+GROQ_MODEL = os.getenv("GROQ_MODEL", "gemini-2.5-flash")
+GEMINI_MODEL = "gemini-3.5-flash-lite"
 
 INDIAN_STOCKS = {
     "RELIANCE": "RELIANCE.NS",

@@ -2,7 +2,7 @@ import os
 
 import streamlit as st
 
-from backend.agents.stock_agent import run_agent
+from backend.agents import langgraph_agent, stock_agent
 from backend.tools.stock_tools import PERIODS, compute_stats, get_history, get_stock_price
 from charts import comparison_chart, price_chart
 
@@ -35,7 +35,7 @@ def show_charts(tickers: list, period: str, key: str):
         st.plotly_chart(price_chart(frame, symbol), key=f"{key}-price")
 
 
-def chat_tab(period: str):
+def chat_tab(period: str, engine: str):
     state = st.session_state
     pending = None
     if not state.messages:
@@ -62,7 +62,8 @@ def chat_tab(period: str):
                 return
             try:
                 with st.spinner("Researching..."):
-                    result = run_agent(prompt, state.history)
+                    run = langgraph_agent.run_agent if engine == "LangGraph" else stock_agent.run_agent
+                    result = run(prompt, state.history)
             except Exception as exc:
                 st.error(f"The model request failed: {exc}")
                 return
@@ -103,6 +104,7 @@ st.session_state.setdefault("history", [])
 
 with st.sidebar:
     period = st.selectbox("Chart period", PERIODS, index=2)
+    engine = st.radio("Agent engine", ["LangGraph", "Manual loop"], help="Same tools and prompt, two implementations")
     if st.button("Clear chat", width="stretch"):
         st.session_state.messages, st.session_state.history = [], []
     st.caption("Data from Yahoo Finance and may be delayed. Not investment advice.")
@@ -113,4 +115,4 @@ view = st.segmented_control("View", ["Chat", "Dashboard"], default="Chat", label
 if view == "Dashboard":
     dashboard_tab(period)
 else:
-    chat_tab(period)
+    chat_tab(period, engine)

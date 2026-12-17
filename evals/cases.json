@@ -202,7 +202,7 @@
  },
  {
   "question": "Should I buy Reliance?",
-  "tool": "analyze_performance",
+  "tool": "any",
   "tickers": [
    "RELIANCE"
   ]

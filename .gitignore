@@ -19,4 +19,4 @@ Thumbs.db
 node_modules/
 # Private or generated
 holdings.csv
-evals/results.json
+evals/results*.json

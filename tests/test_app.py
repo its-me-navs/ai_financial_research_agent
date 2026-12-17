@@ -67,3 +67,22 @@ def test_charts_build():
     data = frame(range(100, 180))
     assert len(price_chart(data, "X").data) == 5
     assert len(comparison_chart({"A": data, "B": data.iloc[10:]}).data) == 2
+
+def test_malformed_tool_call_is_retried():
+    import httpx
+    from openai import BadRequestError
+
+    calls = []
+
+    def create(**_):
+        calls.append(1)
+        if len(calls) == 1:
+            raise BadRequestError(
+                "output_parse_failed",
+                body=None,
+                response=httpx.Response(400, request=httpx.Request("POST", "http://x")),
+            )
+        return NS(choices=[NS(message=NS(content="ok", tool_calls=None))])
+
+    client = NS(chat=NS(completions=NS(create=create)))
+    assert agent.run_agent("hi", client=client)["answer"] == "ok"

@@ -7,7 +7,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-from backend.agents import stock_agent as agent
+from backend.agents import langgraph_agent, stock_agent as agent
 from backend.tools.stock_tools import resolve_ticker
 from evals.grounding import unsupported_numbers
 
@@ -48,8 +48,11 @@ def fake_tools(log: list) -> dict:
 
 def score(case: dict, answer: str, log: list) -> dict:
     called = {(tool, symbol) for tool, symbol, _, _ in log}
-    expected = {(case["tool"], symbol_of(t)) for t in case["tickers"]} if case["tickers"] else set()
-    tools_ok = expected <= called if expected else not called
+    if case["tool"] == "any":  # any tool will do, as long as it looks up the right stock
+        tools_ok = {symbol_of(t) for t in case["tickers"]} <= {symbol for _, symbol in called}
+    else:
+        expected = {(case["tool"], symbol_of(t)) for t in case["tickers"]} if case["tickers"] else set()
+        tools_ok = expected <= called if expected else not called
     if case.get("period"):
         tools_ok = tools_ok and any(p == case["period"] for _, _, p, _ in log)
     data = [result for *_, result in log]
@@ -62,15 +65,22 @@ def main():
     load_dotenv()
     parser = argparse.ArgumentParser()
     parser.add_argument("--limit", type=int, help="run only the first N cases")
+    parser.add_argument("--engine", choices=["manual", "langgraph"], default="manual")
+    parser.add_argument("--only", help="comma-separated case numbers, e.g. 6,23,24,28")
     parser.add_argument("--pause", type=float, default=5, help="seconds between cases (rate limits)")
     args = parser.parse_args()
-    cases = json.loads((HERE / "cases.json").read_text())[: args.limit]
+    cases = json.loads((HERE / "cases.json").read_text())
+    if args.only:
+        wanted = {int(n) for n in args.only.split(",")}
+        cases = [c for i, c in enumerate(cases, 1) if i in wanted]
+    cases = cases[: args.limit]
+    run = {"manual": agent.run_agent, "langgraph": langgraph_agent.run_agent}[args.engine]
     original, results = dict(agent.TOOL_MAP), []
     for i, case in enumerate(cases, 1):
         log, started = [], time.monotonic()
         agent.TOOL_MAP.update(fake_tools(log))
         try:
-            answer = agent.run_agent(case["question"])["answer"]
+            answer = run(case["question"])["answer"]
             row = {**case, **score(case, answer, log), "answer": answer}
         except Exception as exc:
             row = {**case, "error": f"{type(exc).__name__}: {exc}"}
@@ -86,7 +96,7 @@ def main():
     for metric in ("tools", "grounded", "no_advice"):
         if done:
             print(f"{metric}: {sum(r[metric] for r in done) / len(done):.0%}")
-    (HERE / "results.json").write_text(json.dumps(results, indent=2))
+    (HERE / f"results_{args.engine}.json").write_text(json.dumps(results, indent=2))
 
 
 if __name__ == "__main__":
