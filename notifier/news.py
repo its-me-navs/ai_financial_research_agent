@@ -17,7 +17,7 @@ from evals.grounding import NUMBER
 
 DAYS = 7
 MAX_HEADLINES = 4
-NOISE = ("stock price, news, quote",)  # quote pages, not news
+NOISE = ("stock price, news, quote", "share price today", "stock price today")  # quote pages, not news
 RISK_TYPES = ["profit warning", "regulator or legal action", "fraud or investigation",
               "management exit", "rating downgrade", "debt or default"]
 ADVICE = re.compile(r"\b(buy|sell|hold|accumulate|price target|target price|bullish|bearish|"
@@ -80,8 +80,13 @@ def parse_google(xml_bytes: bytes) -> list[dict]:
             out.append({"title": title, "source": source, "url": link, "published": published})
     return out
 
+def mentions(title: str, name: str, symbol: str) -> bool:
+    """True when the headline names the company or uses its ticker as a word."""
+    low = title.lower()
+    return (search_name(name).lower() in low
+            or re.search(rf"\b{re.escape(symbol.lower())}\b", low) is not None)
 
-def clean(items: list[dict], now: dt.datetime) -> list[dict]:
+def clean(items: list[dict], now: dt.datetime, mention=None) -> list[dict]:
     """Drop old and noisy items and duplicates; newest first."""
     seen, kept = set(), []
     for item in sorted(items, key=lambda i: i["published"], reverse=True):
@@ -89,6 +94,8 @@ def clean(items: list[dict], now: dt.datetime) -> list[dict]:
         if (now - item["published"]).days > DAYS or key in seen:
             continue
         if any(n in item["title"].lower() for n in NOISE):
+            continue
+        if mention and not mention(item["title"]):
             continue
         seen.add(key)
         kept.append({**item, "when": item["published"].strftime("%d %b")})
@@ -109,7 +116,7 @@ def fetch_headlines(symbol: str, name: str) -> list[dict]:
         items += parse_google(urllib.request.urlopen(request, timeout=20).read())
     except Exception as exc:
         print(f"Google news skipped: {type(exc).__name__}")
-    return clean(items, now)
+    return clean(items, now, lambda title: mentions(title, name, symbol))
 
 
 UNIT = r"(\s?(?:%|per cent|crore|cr|lakh|bn|billion|mn|million))?"
@@ -168,7 +175,7 @@ def news_text(items: list, note: dict | None) -> str:
         lines.append(f"⚠ {risk['type']}: \"{risk['title']}\" ({risk['source']}, {risk['when']}) {risk['url']}")
     else:
         top = items[0]
-        lines.append(f"Latest: \"{top['title']}\" ({top['source']}, {top['when']}) {top['url']}")
+        lines.append(f"Latest: \"{top['title']}\" ({top['source']}, {top['when']})")
     return "\n".join(lines)
 
 
