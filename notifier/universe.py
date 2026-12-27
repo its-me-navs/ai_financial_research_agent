@@ -5,7 +5,7 @@ Uses data/nifty500.csv (the official constituent list) when present, else a smal
 import csv
 from pathlib import Path
 
-CSV_PATH = Path(__file__).resolve().parent.parent / "data" / "nifty500.csv"
+CSV_PATH = Path(__file__).resolve().parent.parent / "data" / "universe.csv"
 SECTORS = {
     "Banking": ["HDFCBANK", "ICICIBANK", "SBIN", "KOTAKBANK", "AXISBANK"],
     "Finance": ["BAJFINANCE", "BAJAJFINSV"],

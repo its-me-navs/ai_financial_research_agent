@@ -10,6 +10,7 @@ import re
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
+import time
 
 import yfinance as yf
 
@@ -17,7 +18,8 @@ from evals.grounding import NUMBER
 
 DAYS = 7
 MAX_HEADLINES = 4
-NOISE = ("stock price, news, quote", "share price today", "stock price today")  # quote pages, not news
+NOISE = ("stock price, news, quote", "share price today", "stock price today", "is rated")
+SOURCE_BLOCK = ("tradingview", "upstox", "scanx", "marketsmojo")  # quote and auto-rating pages
 RISK_TYPES = ["profit warning", "regulator or legal action", "fraud or investigation",
               "management exit", "rating downgrade", "debt or default"]
 ADVICE = re.compile(r"\b(buy|sell|hold|accumulate|price target|target price|bullish|bearish|"
@@ -30,6 +32,8 @@ Use only the headlines given. Reply with JSON only, in this shape:
 {{"SYMBOL": {{"summary": "...", "risk": null}}}}
 - summary: at most 25 words saying what the headlines report. Plain words. No predictions about
   the share price, no advice, and no numbers that are not in the headlines.
+- Stay close to the headlines' own wording. Do not say who led, caused or benefited from
+  something unless a headline says so.
 - If the headlines are not about this company's own business (market roundups, lists of many
   stocks), the summary is "No relevant news." and risk is null.
 - risk: null, or {{"type": one of {RISK_TYPES}, "headline_id": "n2"}} when one headline clearly
@@ -95,6 +99,8 @@ def clean(items: list[dict], now: dt.datetime, mention=None) -> list[dict]:
             continue
         if any(n in item["title"].lower() for n in NOISE):
             continue
+        if any(b in item["source"].lower() for b in SOURCE_BLOCK):
+            continue
         if mention and not mention(item["title"]):
             continue
         seen.add(key)
@@ -140,8 +146,55 @@ def review(picks: list[dict], headlines: dict, llm) -> dict:
                for p in picks if headlines.get(p["symbol"])}
     if not payload or llm is None:
         return {}
+        raw = None
+    for attempt in range(3):
+        try:
+            raw = llm(SYSTEM, json.dumps(payload))
+            break
+        except Exception as exc:
+            print(f"News review attempt {attempt + 1} failed: {type(exc).__name__}")
+            time.sleep(2 * (attempt + 1))
+        raw = None
+    for attempt in range(3):
+        try:
+            raw = llm(SYSTEM, json.dumps(payload))
+            break
+        except Exception as exc:
+            print(f"News review attempt {attempt + 1} failed: {type(exc).__name__}")
+            time.sleep(2 * (attempt + 1))
+    raw = None
+    for attempt in range(3):
+        try:
+            raw = llm(SYSTEM, json.dumps(payload))
+            break
+        except Exception as exc:
+            print(f"News review attempt {attempt + 1} failed: {type(exc).__name__}")
+            time.sleep(2 * (attempt + 1))
+    raw = None
+    for attempt in range(3):
+        try:
+            raw = llm(SYSTEM, json.dumps(payload))
+            break
+        except Exception as exc:
+            print(f"News review attempt {attempt + 1} failed: {type(exc).__name__}")
+            time.sleep(2 * (attempt + 1))
+    raw = None
+    for attempt in range(3):
+        try:
+            raw = llm(SYSTEM, json.dumps(payload))
+            break
+        except Exception as exc:
+            print(f"News review attempt {attempt + 1} failed: {type(exc).__name__}")
+            time.sleep(2 * (attempt + 1))
+    raw = None
+    for attempt in range(3):
+        try:
+            raw = llm(SYSTEM, json.dumps(payload))
+            break
+        except Exception as exc:
+            print(f"News review attempt {attempt + 1} failed: {type(exc).__name__}")
+            time.sleep(2 * (attempt + 1))
     try:
-        raw = llm(SYSTEM, json.dumps(payload))
         data = json.loads(raw[raw.index("{"): raw.rindex("}") + 1])
     except Exception as exc:
         print(f"News review skipped: {type(exc).__name__}")
@@ -177,7 +230,6 @@ def news_text(items: list, note: dict | None) -> str:
         top = items[0]
         lines.append(f"Latest: \"{top['title']}\" ({top['source']}, {top['when']})")
     return "\n".join(lines)
-
 
 def news_lines(picks: list[dict], llm=None, names: dict | None = None) -> dict:
     """{symbol: text to print under that pick}. Never raises."""
