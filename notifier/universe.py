@@ -31,3 +31,13 @@ def load_universe(path: Path = CSV_PATH) -> dict:
 
 
 SECTOR_OF = load_universe()
+
+def load_names(path: Path = CSV_PATH) -> dict:
+    """Return {SYMBOL.NS: company name}. Empty when the CSV is missing."""
+    if not path.exists():
+        return {}
+    with path.open(encoding="utf-8-sig", newline="") as handle:
+        return {f"{row['Symbol'].strip()}.NS": row["Company Name"].strip() for row in csv.DictReader(handle)}
+
+
+NAMES = load_names()
