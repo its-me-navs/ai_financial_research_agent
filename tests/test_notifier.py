@@ -5,7 +5,7 @@ from evals.grounding import unsupported_numbers
 from evals.run import score
 from notifier.backtest import backtest
 from notifier.run import build_message
-from notifier.screen import parse_holdings, screen
+from notifier.screen import parse_holdings, screen, industry_weights
 from notifier.universe import load_universe
 
 
@@ -68,3 +68,15 @@ def test_any_tool_case():
     log = [("get_company_info", "RELIANCE.NS", None, {"pe_ratio": 27.83})]
     assert score(case, "P/E is 27.83.", log)["tools"]
     assert not score(case, "P/E is 27.83.", [])["tools"]
+
+def test_similar_picks_follow_industry_weights():
+    from notifier.screen import industry_weights
+    sectors = {"A.NS": "IT", "B.NS": "Auto", "C.NS": "IT", "D.NS": "Auto", "H1.NS": "IT", "H2.NS": "Auto"}
+    closes = {s: trend(100, 130) for s in sectors}
+    holdings = {"H1.NS": 6, "H2.NS": 4}  # 60% IT, 40% Auto
+    weights = industry_weights(holdings, closes, sectors)
+    assert list(weights) == ["IT", "Auto"] and round(weights["IT"], 2) == 0.6
+    # IT is above the 50% cap, so only Auto gets "similar" picks.
+    picks = screen(holdings, closes, sectors)
+    assert {p["sector"] for p in picks} == {"Auto"}
+    assert picks[0]["sector_share"] == 40

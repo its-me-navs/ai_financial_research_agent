@@ -1,6 +1,6 @@
 # AI Financial Research Agent
 
-A conversational AI agent for real-time Indian stock market research, powered by **Groq (gpt-oss-120b)** with tool-calling, **yfinance** for live market data, and an interactive **Streamlit** UI with **Plotly** charts.
+A tool-calling and conversational agent for real-time Indian stock market research built with LangGraph, powered by [model]…powered by **Groq (gpt-oss-120b)**, **yfinance** for live market data, and an interactive **Streamlit** UI with **Plotly** charts.
 
 🔗 **Live Demo:** https://its-me-navs-ai-financial-research-agent-app-mffxih.streamlit.app/
 

@@ -12,7 +12,7 @@ from dotenv import load_dotenv
 
 from configs.settings import GEMINI_MODEL
 from evals.grounding import unsupported_numbers
-from notifier.screen import parse_holdings, screen
+from notifier.screen import industry_weights, parse_holdings, screen
 from notifier.universe import SECTOR_OF
 
 SAMPLE = "symbol,quantity,avg_price\nTCS,2,3500\nITC,10,420\n"
@@ -36,11 +36,10 @@ def fetch_closes(symbols, batch: int = 100) -> dict:
 
 def describe(pick: dict) -> str:
     held = "you own it" if pick["owned"] else "new to you"
-    
+    share = "" if pick["new_sector"] else f" You hold {pick['sector_share']}% in this industry."
     return (f"{pick['symbol']} (₹{pick['price']:,.2f}, {held})\n"
-            f"{pick['sector']}. {pick['above_200dma_pct']}% above its 200-day average, "
+            f"{pick['sector']}.{share} {pick['above_200dma_pct']}% above its 200-day average, "
             f"RSI {pick['rsi']}.")
-
 
 def explain(picks: list) -> str | None:
     """Optional plain-English note. Dropped if it invents numbers or the call fails."""
@@ -72,10 +71,13 @@ def explain(picks: list) -> str | None:
     return reply.strip()
 
 
-def build_message(picks: list, note: str | None = None) -> str:
+def build_message(picks: list, note: str | None = None, weights: dict | None = None) -> str:
     if not picks:
         return "Morning check: nothing passes your rules today."
     parts = []
+    if weights:
+        split = ", ".join(f"{name} {share:.0%}" for name, share in list(weights.items())[:5])
+        parts.append(f"Your money by industry: {split}")
     for title, new in (("Similar to what you own:", False), ("To diversify:", True)):
         group = [p for p in picks if p["new_sector"] is new]
         if group:
@@ -116,7 +118,7 @@ def main():
     if len(closes) < len(SECTOR_OF) * 0.8:
         raise SystemExit("Too much price data is missing, so nothing was sent")
     picks = screen(holdings, closes, SECTOR_OF)
-    message = build_message(picks, explain(picks))
+    message = build_message(picks, explain(picks), industry_weights(holdings, closes, SECTOR_OF))
     if args.dry_run:
         print(message)
     else:
